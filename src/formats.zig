@@ -85,39 +85,37 @@ fn deserializeZon(self: *Engine, source: [:0]const u8) Error!void {
         const val_raw = ast.tokenSlice(val_main_tok);
 
         const entry = self.schema.entries_by_key.get(key) orelse continue;
+        const owned_key = entry.key orelse continue;
 
-        const new_val: Schema.Value = switch (entry.kind) {
-            .bool => blk: {
+        switch (entry.kind) {
+            .bool => {
                 if (val_tag != .identifier) continue;
-                if (std.mem.eql(u8, val_raw, "true")) break :blk .{ .bool = true };
-                if (std.mem.eql(u8, val_raw, "false")) break :blk .{ .bool = false };
-                continue;
+                if (std.mem.eql(u8, val_raw, "true")) {
+                    try self.putValue(owned_key, .{ .bool = true });
+                } else if (std.mem.eql(u8, val_raw, "false")) {
+                    try self.putValue(owned_key, .{ .bool = false });
+                }
             },
-            .int => blk: {
+            .int => {
                 if (val_tag != .number_literal) continue;
                 const v = std.zig.parseNumberLiteral(val_raw).int;
-                break :blk .{ .int = @intCast(v) };
+                try self.putValue(owned_key, .{ .int = @intCast(v) });
             },
-            .string => blk: {
+            .string => {
                 if (val_tag != .string_literal) continue;
 
                 var writer: std.Io.Writer.Allocating = .init(self.allocator);
+                defer writer.deinit();
                 _ = std.zig.ZonGen.parseStrLit(&ast, field_node, &writer.writer) catch continue;
 
-                break :blk if (entry.kind == .string)
-                    .{ .string = writer.written() }
-                else
-                    .{ .choice = writer.written() };
+                try self.putValue(owned_key, .{ .string = writer.written() });
             },
-            .choice => blk: {
+            .choice => {
                 if (val_tag != .enum_literal) continue;
-                break :blk .{ .choice = val_raw };
+                try self.putValue(owned_key, .{ .choice = val_raw });
             },
-            .menu => continue,
-            .import => continue,
-        };
-
-        try self.state.put(self.allocator, key, new_val);
+            .menu, .import => continue,
+        }
     }
 }
 
@@ -162,32 +160,32 @@ fn deserializeJson(self: *Engine, source: [:0]const u8) Error!void {
         const val = entry.value_ptr.*;
 
         const schema_entry = self.schema.entries_by_key.get(key) orelse continue;
+        const owned_key = schema_entry.key orelse continue;
 
         const kind = std.meta.activeTag(val);
 
         switch (kind) {
             .string => {
-                const str = try self.allocator.dupe(u8, val.string);
                 const new_val: Schema.Value = if (schema_entry.kind == .string)
-                    .{ .string = str }
+                    .{ .string = val.string }
                 else if (schema_entry.kind == .choice)
-                    .{ .choice = str }
+                    .{ .choice = val.string }
                 else
                     return Error.InvalidFormat;
 
-                try self.state.put(self.allocator, key, new_val);
+                try self.putValue(owned_key, new_val);
             },
 
             .integer => {
                 if (schema_entry.kind != .int) return Error.InvalidFormat;
                 const num = val.integer;
-                try self.state.put(self.allocator, key, .{ .int = @intCast(num) });
+                try self.putValue(owned_key, .{ .int = @intCast(num) });
             },
 
             .bool => {
                 if (schema_entry.kind != .bool) return Error.InvalidFormat;
                 const b = val.bool;
-                try self.state.put(self.allocator, key, .{ .bool = b });
+                try self.putValue(owned_key, .{ .bool = b });
             },
 
             else => {

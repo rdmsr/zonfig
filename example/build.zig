@@ -2,11 +2,13 @@ const std = @import("std");
 const zonfig = @import("zonfig");
 
 const Config = struct {
-    build_mode: std.builtin.OptimizeMode,
+    build_mode: std.builtin.Optimize,
 };
 
 fn parseConfig(b: *std.Build, file_path: []const u8) !Config {
-    const config_text = b.root.root_dir.handle.readFileAllocOptions(b.graph.io, file_path, b.allocator, .unlimited, .@"1", 0) catch |err| {
+    b.dependOnFileMetadata(b.path(file_path));
+    const config_path = try b.package.root.join(b.allocator, file_path);
+    const config_text = config_path.root_dir.handle.readFileAllocOptions(b.graph.io, config_path.sub_path, b.allocator, .unlimited, .@"1", 0) catch |err| {
         return err;
     };
 
@@ -37,11 +39,11 @@ pub fn build(b: *std.Build) void {
 
     const config = parseConfig(b, ".config.zon") catch |err| {
         if (err == error.FileNotFound) {
-            b.default_step.dependOn(
+            b.package.default_step.dependOn(
                 &b.addFail("No .config.zon found, run `zig build config` first").step,
             );
         } else {
-            b.default_step.dependOn(
+            b.package.default_step.dependOn(
                 &b.addFail("Failed to parse .config.zon").step,
             );
         }

@@ -129,7 +129,7 @@ pub fn main(init: std.process.Init) !void {
         std.process.exit(1);
     };
 
-    var engine = zonfig.Engine.init(allocator, schema, .{
+    var engine = zonfig.Engine.init(gpa, schema, .{
         .format = switch (args.format) {
             .Zon => zonfig.formats.Zon,
             .Json => zonfig.formats.Json,
@@ -155,6 +155,7 @@ pub fn main(init: std.process.Init) !void {
 
     if (args.output_zig) {
         const zig = try engine.generateZig();
+        defer gpa.free(zig);
         var stdout = std.Io.File.stdout();
         var writer = stdout.writer(io, &.{});
 

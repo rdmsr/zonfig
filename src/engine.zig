@@ -131,16 +131,21 @@ pub const Engine = struct {
             else => {},
         }
 
-        if (self.state.get(key)) |old| {
-            freeOwnedValue(self.allocator, old);
-        }
-
-        try self.state.put(
-            self.allocator,
-            key,
-            try cloneOwnedValue(self.allocator, value),
-        );
+        try self.putValue(entry.key.?, value);
         self.dirty = true;
+    }
+
+    /// Replace or insert a key's value, cloning owned string/choice storage
+    /// and freeing any previous owned value.
+    pub fn putValue(self: *Self, key: []const u8, value: Schema.Value) std.mem.Allocator.Error!void {
+        const owned = try cloneOwnedValue(self.allocator, value);
+        errdefer freeOwnedValue(self.allocator, owned);
+
+        const gop = try self.state.getOrPut(self.allocator, key);
+        if (gop.found_existing) {
+            freeOwnedValue(self.allocator, gop.value_ptr.*);
+        }
+        gop.value_ptr.* = owned;
     }
 
     pub fn setSaveFile(self: *Self, io: std.Io, file: *std.Io.File) void {
@@ -257,11 +262,7 @@ pub const Engine = struct {
                 continue;
             }
             const key = entry.key orelse continue;
-            try self.state.put(
-                self.allocator,
-                key,
-                try cloneOwnedValue(self.allocator, entry.getDefault()),
-            );
+            try self.putValue(key, entry.getDefault());
         }
     }
 

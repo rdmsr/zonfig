@@ -99,7 +99,7 @@ pub fn Dropdown(comptime T: type) type {
                 .expanded = false,
                 .cursor = 0,
                 .selected_index = null,
-                .selected_indices = std.AutoHashMap(usize, void).init(allocator),
+                .selected_indices = std.AutoHashMap(usize, void).empty,
                 .filter_text = std.array_list.Managed(u8).init(allocator),
                 .filter_active = false,
                 .y_offset = 0,
@@ -174,7 +174,7 @@ pub fn Dropdown(comptime T: type) type {
         pub fn deinit(self: *Self) void {
             self.items.deinit();
             self.filtered_indices.deinit();
-            self.selected_indices.deinit();
+            self.selected_indices.deinit(self.allocator);
             self.filter_text.deinit();
         }
 
@@ -272,7 +272,7 @@ pub fn Dropdown(comptime T: type) type {
                 if (self.selected_indices.contains(idx)) {
                     _ = self.selected_indices.remove(idx);
                 } else {
-                    self.selected_indices.put(idx, {}) catch {};
+                    self.selected_indices.put(self.allocator, idx, {}) catch {};
                 }
             } else {
                 self.selected_index = idx;
