@@ -136,7 +136,7 @@ pub fn parse(
     return .{
         .title = parsed.title,
         .entries = parsed.entries,
-        .entries_by_key = .init(gpa),
+        .entries_by_key = .empty,
     };
 }
 
@@ -147,8 +147,8 @@ pub fn validate(
     allocator: std.mem.Allocator,
     report: *ValidateReport,
 ) ValidateError!void {
-    var kinds = std.StringHashMap(EntryKind).init(allocator);
-    defer kinds.deinit();
+    var kinds = std.StringHashMap(EntryKind).empty;
+    defer kinds.deinit(allocator);
 
     try collectAndValidateShape(allocator, &kinds, &self.entries_by_key, self.entries, report);
     try validateRefsAndValues(allocator, &kinds, &self.entries_by_key, self.entries, report);
@@ -178,15 +178,15 @@ pub fn parseAndValidate(
     report: *ValidateReport,
 ) !Self {
     var parsed = try parse(gpa, arena, source, diagnostic);
-    errdefer parsed.deinit();
+    errdefer parsed.deinit(gpa);
     try parsed.resolve(gpa, arena, io, std.Io.Dir.cwd(), diagnostic);
     try parsed.validate(gpa, report);
     return parsed;
 }
 
 /// Release the lookup table. Parsed data is released with the caller's arena.
-pub fn deinit(self: *Self) void {
-    self.entries_by_key.deinit();
+pub fn deinit(self: *Self, gpa: std.mem.Allocator) void {
+    self.entries_by_key.deinit(gpa);
     self.* = undefined;
 }
 
@@ -283,8 +283,8 @@ fn collectAndValidateShape(
                 if (kinds.contains(key)) {
                     try issue(allocator, report, .DuplicateKey, key, null, "duplicate key");
                 } else {
-                    kinds.put(key, e.kind) catch return error.OutOfMemory;
-                    entries_by_key.put(key, e) catch return error.OutOfMemory;
+                    kinds.put(allocator, key, e.kind) catch return error.OutOfMemory;
+                    entries_by_key.put(allocator, key, e) catch return error.OutOfMemory;
                 }
             },
         }

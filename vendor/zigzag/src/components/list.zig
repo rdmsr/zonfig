@@ -83,7 +83,7 @@ pub fn List(comptime T: type) type {
                 .items = std.array_list.Managed(Item).init(allocator),
                 .filtered_indices = std.array_list.Managed(usize).init(allocator),
                 .cursor = 0,
-                .selected = std.AutoHashMap(usize, void).init(allocator),
+                .selected = std.AutoHashMap(usize, void).empty,
                 .filter_text = std.array_list.Managed(u8).init(allocator),
                 .filter_enabled = false,
                 .height = 10,
@@ -126,7 +126,7 @@ pub fn List(comptime T: type) type {
         pub fn deinit(self: *Self) void {
             self.items.deinit();
             self.filtered_indices.deinit();
-            self.selected.deinit();
+            self.selected.deinit(self.allocator);
             self.filter_text.deinit();
         }
 
@@ -265,11 +265,11 @@ pub fn List(comptime T: type) type {
                 if (self.selected.contains(idx)) {
                     _ = self.selected.remove(idx);
                 } else {
-                    self.selected.put(idx, {}) catch {};
+                    self.selected.put(self.allocator, idx, {}) catch {};
                 }
             } else {
                 self.selected.clearRetainingCapacity();
-                self.selected.put(idx, {}) catch {};
+                self.selected.put(self.allocator, idx, {}) catch {};
             }
         }
 
@@ -282,7 +282,7 @@ pub fn List(comptime T: type) type {
             if (!self.multi_select) {
                 self.selected.clearRetainingCapacity();
             }
-            self.selected.put(idx, {}) catch {};
+            self.selected.put(self.allocator, idx, {}) catch {};
         }
 
         /// Enable filtering

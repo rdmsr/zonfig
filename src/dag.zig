@@ -26,7 +26,7 @@ pub const Dag = struct {
     /// Initialize the DAG for construction.
     pub fn init(allocator: std.mem.Allocator) Dag {
         return .{
-            .nodes = .init(allocator),
+            .nodes = .empty,
             .allocator = allocator,
         };
     }
@@ -38,7 +38,7 @@ pub const Dag = struct {
             node.dependents.deinit(self.allocator);
             node.depends_on.deinit(self.allocator);
         }
-        self.nodes.deinit();
+        self.nodes.deinit(self.allocator);
     }
 
     /// Build the DAG from the given schema entries. This involves:
@@ -59,7 +59,7 @@ pub const Dag = struct {
                 continue;
             }
             const key = entry.key orelse continue;
-            try self.nodes.put(key, .{});
+            try self.nodes.put(self.allocator, key, .{});
         }
     }
 
@@ -95,11 +95,11 @@ pub const Dag = struct {
     }
 
     fn checkCycles(self: *Dag) Error!void {
-        var colors = std.StringHashMap(Color).init(self.allocator);
-        defer colors.deinit();
+        var colors = std.StringHashMap(Color).empty;
+        defer colors.deinit(self.allocator);
 
         var kit = self.nodes.keyIterator();
-        while (kit.next()) |k| try colors.put(k.*, .white);
+        while (kit.next()) |k| try colors.put(self.allocator, k.*, .white);
 
         var it = self.nodes.keyIterator();
         while (it.next()) |k| {
@@ -111,7 +111,7 @@ pub const Dag = struct {
     fn dfs(self: *Dag, key: []const u8, colors: *std.StringHashMap(Color)) Error!void {
         // Mark the current node as being visited (grey). If we encounter a grey node, it means we have a cycle.
         // This is recursive but shouldn't cause stack overflow for reasonable graph sizes (I hope).
-        colors.put(key, .grey) catch return error.OutOfMemory;
+        colors.put(self.allocator, key, .grey) catch return error.OutOfMemory;
         const node = self.nodes.get(key) orelse return;
 
         for (node.depends_on.items) |dep| {
@@ -121,6 +121,6 @@ pub const Dag = struct {
                 .black => {},
             }
         }
-        colors.put(key, .black) catch return error.OutOfMemory;
+        colors.put(self.allocator, key, .black) catch return error.OutOfMemory;
     }
 };

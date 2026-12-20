@@ -117,7 +117,7 @@ fn deserializeZon(self: *Engine, source: [:0]const u8) Error!void {
             .import => continue,
         };
 
-        try self.state.put(key, new_val);
+        try self.state.put(self.allocator, key, new_val);
     }
 }
 
@@ -175,19 +175,19 @@ fn deserializeJson(self: *Engine, source: [:0]const u8) Error!void {
                 else
                     return Error.InvalidFormat;
 
-                try self.state.put(key, new_val);
+                try self.state.put(self.allocator, key, new_val);
             },
 
             .integer => {
                 if (schema_entry.kind != .int) return Error.InvalidFormat;
                 const num = val.integer;
-                try self.state.put(key, .{ .int = @intCast(num) });
+                try self.state.put(self.allocator, key, .{ .int = @intCast(num) });
             },
 
             .bool => {
                 if (schema_entry.kind != .bool) return Error.InvalidFormat;
                 const b = val.bool;
-                try self.state.put(key, .{ .bool = b });
+                try self.state.put(self.allocator, key, .{ .bool = b });
             },
 
             else => {

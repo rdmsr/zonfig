@@ -64,7 +64,7 @@ pub const Engine = struct {
             .allocator = allocator,
             .schema = sch,
             .dag = .init(allocator),
-            .state = .init(allocator),
+            .state = .empty,
             .dirty = true,
             .format = options.format,
             .save_file = null,
@@ -84,8 +84,8 @@ pub const Engine = struct {
             freeOwnedValue(self.allocator, v.*);
         }
         self.dag.deinit();
-        self.state.deinit();
-        self.schema.deinit();
+        self.state.deinit(self.allocator);
+        self.schema.deinit(self.allocator);
     }
 
     /// Check if a key is active by recursively evaluating its condition,
@@ -135,7 +135,11 @@ pub const Engine = struct {
             freeOwnedValue(self.allocator, old);
         }
 
-        try self.state.put(key, try cloneOwnedValue(self.allocator, value));
+        try self.state.put(
+            self.allocator,
+            key,
+            try cloneOwnedValue(self.allocator, value),
+        );
         self.dirty = true;
     }
 
@@ -253,7 +257,11 @@ pub const Engine = struct {
                 continue;
             }
             const key = entry.key orelse continue;
-            try self.state.put(key, try cloneOwnedValue(self.allocator, entry.getDefault()));
+            try self.state.put(
+                self.allocator,
+                key,
+                try cloneOwnedValue(self.allocator, entry.getDefault()),
+            );
         }
     }
 
